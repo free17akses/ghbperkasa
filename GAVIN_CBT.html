@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gavin Harapan Bangsa - Pro CBT</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root { --primary: #4f46e5; --dark: #1e293b; --bg: #f8fafc; }
+        body { background: var(--bg); font-family: 'Segoe UI', sans-serif; color: var(--dark); }
+        .branding-header { background: linear-gradient(135deg, var(--dark), var(--primary)); color: white; padding: 40px 0; border-radius: 0 0 30px 30px; }
+        .card { border: none; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        .page { display: none; padding: 20px; } .page.active { display: block; }
+        .option-box { padding: 12px 20px; border: 2px solid #e2e8f0; border-radius: 12px; margin-bottom: 8px; cursor: pointer; transition: 0.2s; background: #fff; display: flex; align-items: center; }
+        .option-box:hover { border-color: var(--primary); background: #f1f5f9; }
+        .option-box.selected { background: var(--primary); color: white; border-color: var(--primary); font-weight: bold; }
+        .num-item { width: 40px; height: 40px; border: 1px solid #ddd; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; background: white; font-weight: bold; font-size: 0.9rem; }
+        .num-item.active { background: var(--dark); color: white; }
+        .num-item.filled { background: #c7d2fe; color: var(--primary); }
+        #sertifikat { display: none; width: 850px; margin: auto; padding: 60px; border: 10px double var(--dark); background: white; text-align: center; }
+        @media print {
+            body * { visibility: hidden; }
+            #sertifikat, #sertifikat * { visibility: visible; display: block !important; }
+            #sertifikat { position: absolute; left: 0; top: 0; width: 100%; border: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="header" class="branding-header text-center">
+    <h1 class="fw-bold m-0">Gavin Harapan Bangsa</h1>
+    <p class="opacity-75 m-0 small" onclick="triggerAdmin()">Sistem Ujian Offline (Klik 5x untuk Admin)</p>
+</div>
+
+<div class="container py-4">
+    <div id="pageLogin" class="page active">
+        <div class="row justify-content-center mt-5">
+            <div class="col-md-5">
+                <div class="card p-4 text-center border shadow-sm">
+                    <h5 class="fw-bold mb-3">Akses Peserta</h5>
+                    <input type="text" id="userId" class="form-control mb-2" placeholder="Nama Lengkap">
+                    <input type="password" id="userPass" class="form-control mb-3" placeholder="Token Ujian">
+                    <button onclick="mulaiUjian()" class="btn btn-primary w-100 py-3 fw-bold shadow">MASUK UJIAN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pageAdmin" class="page">
+        <div class="row g-3">
+            <div class="col-md-5">
+                <div class="card p-4 shadow-sm">
+                    <h6 class="fw-bold">Pengaturan Ujian</h6>
+                    <label class="small">Waktu (Menit):</label>
+                    <input type="number" id="admWaktu" class="form-control mb-3" value="60">
+                    <label class="small">Input Soal Baru:</label>
+                    <textarea id="admTeks" class="form-control mb-2" placeholder="Pertanyaan"></textarea>
+                    <input type="text" id="admImg" class="form-control mb-2" placeholder="URL Gambar (Opsional)">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><input type="text" id="admA" class="form-control" placeholder="Opsi A"></div>
+                        <div class="col-6"><input type="text" id="admB" class="form-control" placeholder="Opsi B"></div>
+                        <div class="col-6"><input type="text" id="admC" class="form-control" placeholder="Opsi C"></div>
+                        <div class="col-6"><input type="text" id="admD" class="form-control" placeholder="Opsi D"></div>
+                        <div class="col-12"><input type="text" id="admE" class="form-control" placeholder="Opsi E"></div>
+                    </div>
+                    <select id="admKey" class="form-select mb-3">
+                        <option value="A">Kunci: A</option><option value="B">Kunci: B</option>
+                        <option value="C">Kunci: C</option><option value="D">Kunci: D</option>
+                        <option value="E">Kunci: E</option>
+                    </select>
+                    <button onclick="tambahSoal()" class="btn btn-dark w-100 mb-2">Simpan Soal</button>
+                    <div class="d-flex gap-2">
+                        <button onclick="eksporData()" class="btn btn-outline-primary btn-sm w-100">Ekspor JSON</button>
+                        <button onclick="document.getElementById('fileInp').click()" class="btn btn-outline-success btn-sm w-100">Impor CSV/JSON</button>
+                    </div>
+                    <input type="file" id="fileInp" style="display:none" onchange="imporData(this)">
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="card p-4">
+                    <h6 class="fw-bold">Daftar Soal (<span id="countSoal">0</span>)</h6>
+                    <div id="listSoal" style="max-height: 400px; overflow-y: auto;"></div>
+                    <button onclick="resetAll()" class="btn btn-danger btn-sm mt-3">Reset Semua</button>
+                    <button onclick="location.reload()" class="btn btn-light btn-sm mt-3">Selesai</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pageUjian" class="page">
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card p-5" id="areaSoal"></div>
+                <div class="d-flex justify-content-between mt-3">
+                    <button class="btn btn-outline-secondary px-4" onclick="nav(-1)">Kembali</button>
+                    <div id="btnNext"></div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-4 text-center">
+                    <div class="small fw-bold">SISA WAKTU</div>
+                    <h2 id="timer" class="text-danger fw-bold mb-4">00:00</h2>
+                    <div id="gridNav" class="d-flex flex-wrap gap-2 justify-content-center"></div>
+                    <button onclick="selesai()" class="btn btn-success w-100 mt-4 py-2 fw-bold shadow">SUBMIT JAWABAN</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pageFinish" class="page text-center">
+        <div class="card p-5 shadow-lg">
+            <h1 class="display-4 fw-bold text-success">Ujian Selesai!</h1>
+            <p class="text-muted">Data skor Anda telah diproses secara otomatis.</p>
+            <button onclick="window.print()" class="btn btn-primary btn-lg px-5 mt-4">📥 DOWNLOAD HASIL (PDF)</button>
+        </div>
+    </div>
+</div>
+
+<div id="sertifikat">
+    <h4 class="text-muted">HASIL EVALUASI DIGITAL</h4>
+    <h1 style="font-size: 50px;">Gavin Harapan Bangsa</h1>
+    <hr style="border: 2px solid #000;">
+    <h2 id="resNama" class="fw-bold mt-4" style="text-decoration: underline;">NAMA</h2>
+    <p>Ujian Selesai pada: <span id="resTgl"></span></p>
+    <div class="mt-5">
+        <p class="mb-0">SKOR AKHIR (SKALA 100)</p>
+        <h1 style="font-size: 110px; color: var(--primary);" id="resSkor">0</h1>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('ghb_final')) || { soal: [], waktu: 60 };
+    let cur = 0, answers = {}, clock, userNow = "", clicks = 0;
+
+    function triggerAdmin() { clicks++; if(clicks >= 5) { showPage('pageAdmin'); renderAdmin(); clicks = 0; } }
+    function tambahSoal() {
+        db.soal.push({ t: admTeks.value, i: admImg.value, a: admA.value, b: admB.value, c: admC.value, d: admD.value, e: admE.value, k: admKey.value });
+        db.waktu = admWaktu.value; simpan(); renderAdmin();
+        ['admTeks','admImg','admA','admB','admC','admD','admE'].forEach(id => document.getElementById(id).value = '');
+    }
+    function renderAdmin() {
+        countSoal.innerText = db.soal.length; admWaktu.value = db.waktu;
+        listSoal.innerHTML = db.soal.map((s, i) => `<div class="p-2 border-bottom d-flex justify-content-between"><span>${i+1}. ${s.t.substring(0,40)}...</span><button class="btn btn-sm text-danger" onclick="hapus(${i})">Hapus</button></div>`).join('');
+    }
+    function hapus(i) { db.soal.splice(i, 1); simpan(); renderAdmin(); }
+    function simpan() { localStorage.setItem('ghb_final', JSON.stringify(db)); }
+    function eksporData() { const blob = new Blob([JSON.stringify(db)], {type: "application/json"}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = "soal_gavin.json"; a.click(); }
+    function imporData(inp) {
+        const reader = new FileReader(); reader.onload = () => {
+            if(inp.files[0].name.endsWith('.csv')) {
+                const rows = reader.result.split("\n").filter(r => r.trim() !== "");
+                db.soal = rows.map(r => { const k = r.split(","); return { t: k[0], i: k[1], a: k[2], b: k[3], c: k[4], d: k[5], e: k[6], k: k[7].trim() }; });
+            } else { db = JSON.parse(reader.result); }
+            simpan(); renderAdmin();
+        }; reader.readAsText(inp.files[0]);
+    }
+    function mulaiUjian() {
+        userNow = userId.value;
+        if(userNow && db.soal.length > 0) {
+            header.style.display = 'none'; showPage('pageUjian'); renderSoal();
+            let t = db.waktu * 60;
+            clock = setInterval(() => {
+                let m = Math.floor(t/60), s = t%60; timer.innerText = `${m}:${s<10?'0'+s:s}`;
+                if(t-- <= 0) selesai();
+            }, 1000);
+        } else { alert("Data/Soal Kosong!"); }
+    }
+    function renderSoal() {
+        const s = db.soal[cur];
+        let img = s.i ? `<img src="${s.i}" class="img-fluid rounded mb-3 d-block mx-auto" style="max-height:200px">` : '';
+        areaSoal.innerHTML = `${img}<h4 class="fw-bold mb-4">${cur+1}. ${s.t}</h4>` + 
+            ['A','B','C','D','E'].map(o => `<div class="option-box ${answers[cur] === o ? 'selected' : ''}" onclick="pilih('${o}')"><b>${o}.</b> &nbsp; ${s[o.toLowerCase()]}</div>`).join('');
+        btnNext.innerHTML = (cur === db.soal.length - 1) ? '' : `<button onclick="nav(1)" class="btn btn-primary px-5 fw-bold">LANJUT</button>`;
+        renderGrid();
+    }
+    function pilih(o) { answers[cur] = o; renderSoal(); }
+    function nav(d) { if(db.soal[cur+d]) { cur += d; renderSoal(); } }
+    function renderGrid() { gridNav.innerHTML = db.soal.map((_, i) => `<div class="num-item ${cur === i ? 'active' : (answers[i] ? 'filled' : '')}" onclick="cur=${i};renderSoal()">${i+1}</div>`).join(''); }
+    function selesai() {
+        if(!confirm("Kirim jawaban?")) return;
+        clearInterval(clock);
+        let b = 0; db.soal.forEach((s, i) => { if(answers[i] === s.k) b++; });
+        let skorMentah = (b / db.soal.length) * 100;
+        let skorAkhir = Number(skorMentah.toFixed(2));
+        resNama.innerText = userNow; resTgl.innerText = new Date().toLocaleString('id-ID');
+        resSkor.innerText = Number.isInteger(skorAkhir) ? skorAkhir : skorAkhir.toString().replace('.', ',');
+        showPage('pageFinish');
+    }
+    function showPage(id) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+    function resetAll() { if(confirm("Hapus semua?")) { localStorage.clear(); location.reload(); } }
+</script>
+</body>
+</html>
